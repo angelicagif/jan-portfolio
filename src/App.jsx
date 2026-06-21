@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { categories } from './data';
 
@@ -104,25 +104,19 @@ export default function App() {
     </div>
   );
 }
-
-// THE INTERACTIVE SUB-GRID APP COMPONENT
+// Keep your existing App component exactly as it is, just replace the GridCard component below:
 function GridCard({ cat }) {
   return (
     <motion.div 
       whileHover={{ y: -4, scale: 1.01 }}
       transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-      className="aspect-square w-full max-w-[280px] mx-auto bg-[#0b0b0b] border border-[#141414] hover:border-neutral-800 rounded-xl p-6 flex flex-col justify-between items-center relative group cursor-pointer transition-colors duration-300 shadow-2xl"
+      className="aspect-square w-full max-w-[280px] mx-auto bg-[#0b0b0b] border border-[#141414] hover:border-neutral-800 rounded-xl p-6 flex flex-col justify-between items-center relative group cursor-pointer transition-colors duration-300 shadow-2xl overflow-hidden"
     >
-      {/* Decorative Outer Subtle Vignette */}
-      <div className="absolute inset-0 rounded-xl bg-radial-gradient opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none" />
-
       {/* Visual Dynamic Asset Box */}
-      <div className="w-full flex-1 flex items-center justify-center text-neutral-600 group-hover:text-neutral-200 transition-colors duration-300">
-        {cat.iconType === 'cube' && (
-          <div className="w-14 h-14 border border-dashed border-neutral-800 group-hover:border-neutral-500 group-hover:rotate-45 transition-all duration-700 flex items-center justify-center rounded">
-            <span className="text-[10px] font-mono text-neutral-700">3D</span>
-          </div>
-        )}
+      <div className="w-full flex-1 flex items-center justify-center text-neutral-600 group-hover:text-neutral-200 transition-colors duration-300 relative">
+        
+        {/* INTERACTIVE INTERACTIVE 3D WIREFRAME MESH WIDGET */}
+        {cat.iconType === 'cube' && <Wireframe3D />}
 
         {cat.iconType === 'code' && (
           <div className="font-mono text-[10px] text-left leading-relaxed text-neutral-700 group-hover:text-emerald-500/80 transition-colors">
@@ -140,16 +134,12 @@ function GridCard({ cat }) {
           </div>
         )}
 
-        {cat.iconType === 'stars' && (
-          <div className="relative flex items-center justify-center animate-spin-slow">
-            <div className="absolute w-1.5 h-1.5 bg-white rounded-full blur-[1px]" />
-            <div className="w-10 h-10 border border-dotted border-neutral-800 rounded-full group-hover:scale-125 transition-transform duration-500" />
-          </div>
-        )}
+        {cat.iconType === 'stars' && <ParticleCanvas />}
+        
       </div>
 
       {/* Text Context Footer */}
-      <div className="text-center w-full mt-2">
+      <div className="text-center w-full mt-2 relative z-10">
         <h3 className="text-[11px] font-mono tracking-[0.2em] text-neutral-400 group-hover:text-white transition-colors">
           {cat.title}
         </h3>
@@ -160,5 +150,266 @@ function GridCard({ cat }) {
         )}
       </div>
     </motion.div>
+  );
+}
+
+// Sub-Component: Mathematical Interactive Particle Engine
+function ParticleCanvas() {
+  const canvasRef = useRef(null);
+  const mouseRef = useRef({ x: null, y: null, radius: 60 });
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    
+    // Set internal resolution matching its container size
+    canvas.width = 200;
+    canvas.height = 200;
+
+    let animationFrameId;
+    const particlesArray = [];
+    const numberOfParticles = 45;
+
+    // Build the structural data for individual points
+    class Particle {
+      constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * canvas.height;
+        this.size = Math.random() * 1.5 + 0.5;
+        // Float velocities
+        this.vx = (Math.random() - 0.5) * 0.4; 
+        this.vy = (Math.random() - 0.5) * 0.4;
+        // Cache original values to snap back smoothly
+        this.baseX = this.x;
+        this.baseY = this.y;
+        this.density = (Math.random() * 10) + 2;
+      }
+
+      draw() {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      update() {
+        // Calculate vector distance from point to mouse pointer coordinates
+        if (mouseRef.current.x !== null && mouseRef.current.y !== null) {
+          let dx = mouseRef.current.x - this.x;
+          let dy = mouseRef.current.y - this.y;
+          let distance = Math.sqrt(dx * dx + dy * dy);
+          
+          if (distance < mouseRef.current.radius) {
+            // Accelerate vector physics based on proximity
+            let forceDirectionX = dx / distance;
+            let forceDirectionY = dy / distance;
+            let maxForce = (mouseRef.current.radius - distance) / mouseRef.current.radius;
+            let force = maxForce * 1.5; // Controls raw gravity snap speed
+            
+            this.x += forceDirectionX * force;
+            this.y += forceDirectionY * force;
+          } else {
+            // Calmly drift back or continue natural path
+            this.x += this.vx;
+            this.y += this.vy;
+          }
+        } else {
+          this.x += this.vx;
+          this.y += this.vy;
+        }
+
+        // Keep bounds inside the thumbnail window box
+        if (this.x < 0 || this.x > canvas.width) this.vx = -this.vx;
+        if (this.y < 0 || this.y > canvas.height) this.vy = -this.vy;
+      }
+    }
+
+    // Initialize array list
+    for (let i = 0; i < numberOfParticles; i++) {
+      particlesArray.push(new Particle());
+    }
+
+    // Continuous Animation loop execution loop
+    const animate = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      for (let i = 0; i < particlesArray.length; i++) {
+        particlesArray[i].update();
+        particlesArray[i].draw();
+      }
+      animationFrameId = requestAnimationFrame(animate);
+    };
+    animate();
+
+    // Event hooks tracking context relative layout shifts
+    const handleMouseMove = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      mouseRef.current.x = e.clientX - rect.left;
+      mouseRef.current.y = e.clientY - rect.top;
+    };
+
+    const handleMouseLeave = () => {
+      mouseRef.current.x = null;
+      mouseRef.current.y = null;
+    };
+
+    const parentElement = canvas.parentElement;
+    parentElement.addEventListener('mousemove', handleMouseMove);
+    parentElement.addEventListener('mouseleave', handleMouseLeave);
+
+    return () => {
+      cancelAnimationFrame(animationFrameId);
+      parentElement.removeEventListener('mousemove', handleMouseMove);
+      parentElement.removeEventListener('mouseleave', handleMouseLeave);
+    };
+  }, []);
+
+  return (
+    <canvas 
+      ref={canvasRef} 
+      className="w-[200px] h-[200px] pointer-events-none mix-blend-screen"
+    />
+  );
+}
+// Sub-Component: 3D Mathematical Projection Engine (No Three.js needed)
+function Wireframe3D() {
+  const canvasRef = useRef(null);
+  const targetRotation = useRef({ x: 0, y: 0 });
+  const currentRotation = useRef({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    canvas.width = 200;
+    canvas.height = 200;
+
+    // Define 3D Math Vertices (X, Y, Z coordinates for a 3D Polyhedral Cube)
+    const size = 45;
+    const vertices = [
+      { x: -size, y: -size, z: -size },
+      { x: size, y: -size, z: -size },
+      { x: size, y: size, z: -size },
+      { x: -size, y: size, z: -size },
+      { x: -size, y: -size, z: size },
+      { x: size, y: -size, z: size },
+      { x: size, y: size, z: size },
+      { x: -size, y: size, z: size }
+    ];
+
+    // Wireframe connection mappings connecting the points
+    const edges = [
+      [0, 1], [1, 2], [2, 3], [3, 0], // Back face structural lines
+      [4, 5], [5, 6], [6, 7], [7, 4], // Front face structural lines
+      [0, 4], [1, 5], [2, 6], [3, 7]  // Connecting crossbeams
+    ];
+
+    let animationId;
+
+    const project = (x, y, z, angleX, angleY) => {
+      // Rotate 3D points mathematically using Sin/Cos matrix translations
+      let radX = angleX;
+      let radY = angleY;
+
+      // Y-axis Rotation matrix calculation
+      let cosY = Math.cos(radY);
+      let sinY = Math.sin(radY);
+      let x1 = x * cosY - z * sinY;
+      let z1 = x * sinY + z * cosY;
+
+      // X-axis Rotation matrix calculation
+      let cosX = Math.cos(radX);
+      let sinX = Math.sin(radX);
+      let y2 = y * cosX - z1 * sinX;
+      let z2 = y * sinX + z1 * cosX;
+
+      // Focal perspective scaling (makes it feel 3D via structural depth contraction)
+      const focalLength = 300;
+      const scale = focalLength / (focalLength + z2);
+      
+      return {
+        x: x1 * scale + canvas.width / 2,
+        y: y2 * scale + canvas.height / 2
+      };
+    };
+
+    const drawLoop = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Smooth interpolation easing so the mesh drifts perfectly behind the cursor
+      currentRotation.current.x += (targetRotation.current.x - currentRotation.current.x) * 0.1;
+      currentRotation.current.y += (targetRotation.current.y - currentRotation.current.y) * 0.1;
+
+      // Project all vertices coordinates safely
+      const projected = vertices.map(v => 
+        project(v.x, v.y, v.z, currentRotation.current.x, currentRotation.current.y)
+      );
+
+      // Render structural clean wireframe paths
+      ctx.strokeStyle = 'rgba(64, 64, 64, 0.4)'; // Default elegant dark gray lines
+      if (canvas.parentElement.matches(':hover')) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; // Glow white instantly on mouse hover
+      }
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+
+      edges.forEach(([start, end]) => {
+        ctx.moveTo(projected[start].x, projected[start].y);
+        ctx.lineTo(projected[end].x, projected[end].y);
+      });
+
+      ctx.stroke();
+
+      // Render micro structural data nodes at vertices junctions
+      ctx.fillStyle = canvas.parentElement.matches(':hover') ? '#ffffff' : '#333333';
+      projected.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      animationId = requestAnimationFrame(drawLoop);
+    };
+
+    drawLoop();
+
+    const handleMouseMove = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mouseX = e.clientX - rect.left - canvas.width / 2;
+      const mouseY = e.clientY - rect.top - canvas.height / 2;
+
+      // Map limits for tilt axis calculations
+      targetRotation.current.y = (mouseX / (canvas.width / 2)) * 0.75;
+      targetRotation.current.x = -(mouseY / (canvas.height / 2)) * 0.75;
+    };
+
+    const handleMouseLeave = () => {
+      // Standard mathematical fallback baseline rotation path when cursor exits
+      targetRotation.current.x = 0.3;
+      targetRotation.current.y = 0.5;
+    };
+
+    // Trigger initial elegant alignment angle rotation
+    handleMouseLeave();
+
+    const parentElement = canvas.parentElement;
+    parentElement.addEventListener('mousemove', handleMouseMove);
+    parentElement.addEventListener('mouseleave', handleMouseLeave);
+
+    return () => {
+      cancelAnimationFrame(animationId);
+      parentElement.removeEventListener('mousemove', handleMouseMove);
+      parentElement.removeEventListener('mouseleave', handleMouseLeave);
+    };
+  }, []);
+
+  return (
+    <canvas 
+      ref={canvasRef} 
+      className="w-[200px] h-[200px] pointer-events-none transition-all duration-300"
+    />
   );
 }
